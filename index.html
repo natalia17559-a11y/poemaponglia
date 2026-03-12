@@ -1,0 +1,143 @@
+```html
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Manual breve para sostener un poema en el aire</title>
+<style>
+body { margin:0; background:black; color:white; font-family:serif; overflow:hidden; }
+canvas{ display:block; margin:auto; background:#111; border:1px solid white; }
+#poem{ position:absolute; top:150px; right:10px; width:300px; font-size:18px; line-height:1.5; max-height:420px; overflow-y:auto; }
+.line{ opacity:0; animation:fade 1.5s forwards; }
+@keyframes fade{ from{opacity:0; transform:translateY(5px);} to{opacity:1; transform:translateY(0);} }
+#revealButton{ position:absolute; top:10px; right:10px; padding:6px 12px; font-size:14px; background:white; color:black; border:none; cursor:pointer; }
+#title{ position:absolute; top:40px; width:100%; text-align:center; font-size:28px; }
+#subtitle{ position:absolute; top:80px; width:100%; text-align:center; font-size:16px; opacity:0.6; }
+</style>
+</head>
+<body>
+
+<div id="title">manual breve para sostener un poema en el aire</div>
+<div id="subtitle">usa las flechas izquierda/derecha para mover la barra</div>
+<button id="revealButton">Revelar todo</button>
+<div id="poem"></div>
+<canvas id="game" width="700" height="500"></canvas>
+
+<script>
+// === Juego igual que antes ===
+const canvas=document.getElementById("game");
+const ctx=canvas.getContext("2d");
+
+/* Paddle */
+let paddleWidth=120, paddleHeight=12;
+let paddleX=(canvas.width-paddleWidth)/2;
+
+/* Bola */
+let ballRadius=10;
+let x=canvas.width/2, y=canvas.height/2;
+let dx=5, dy=-5;
+
+/* POEMA enemigo */
+let enemyText="POEMA";
+ctx.font="20px serif";
+let enemyWidth=ctx.measureText(enemyText).width;
+let enemyX=50, enemyY=120;
+let enemySpeed=3, enemyDirection=1;
+
+/* Partículas */
+let particles=[];
+
+/* Control */
+let rightPressed=false, leftPressed=false;
+
+/* Poema */
+let revealed=0;
+let poemLines=[
+"el aire sostiene un hilo de palabras",
+"cada gesto se convierte en verso",
+"la esfera dibuja caminos invisibles",
+"el tiempo se curva entre rebotes",
+"las manos siguen la trayectoria de la duda",
+"la luz se fragmenta en silencios",
+"cada golpe es un pequeño manifiesto",
+"la pantalla es un espejo que respira",
+"una danza de sombras y claridad",
+"la atención se desplaza como una hoja al viento",
+"cada movimiento despierta nuevas lecturas",
+"la escritura se confunde con el juego",
+"la esfera cae, asciende, se repite",
+"los límites se borran entre la mirada y el pulso",
+"finalmente, el poema se sostiene entre tus dedos"
+];
+
+/* Teclado */
+document.addEventListener("keydown", e=>{
+    if(e.key==="Right"||e.key==="ArrowRight") rightPressed=true;
+    if(e.key==="Left"||e.key==="ArrowLeft") leftPressed=true;
+});
+document.addEventListener("keyup", e=>{
+    if(e.key==="Right"||e.key==="ArrowRight") rightPressed=false;
+    if(e.key==="Left"||e.key==="ArrowLeft") leftPressed=false;
+});
+
+/* Dibujos */
+function drawPaddle(){ ctx.fillStyle="white"; ctx.fillRect(paddleX,canvas.height-paddleHeight-10,paddleWidth,paddleHeight); }
+function drawBall(){ ctx.beginPath(); ctx.arc(x,y,ballRadius,0,Math.PI*2); ctx.fillStyle="white"; ctx.fill(); ctx.closePath(); }
+function drawEnemy(){ 
+    let dist=Math.abs(x-(enemyX+enemyWidth/2));
+    let intensity=Math.max(0,1-dist/200);
+    ctx.fillStyle=`rgb(255,${Math.floor(100+155*intensity)},${Math.floor(100+155*intensity)})`;
+    ctx.font="bold 24px serif";
+    ctx.fillText(enemyText,enemyX,enemyY);
+}
+function generateParticles(){ particles.push({x:x,y:y,vx:(Math.random()-0.5)*2,vy:(Math.random()-0.5)*2,life:20}); }
+function drawParticles(){ for(let i=0;i<particles.length;i++){ let p=particles[i]; ctx.fillStyle=`rgba(255,255,255,${p.life/20})`; ctx.beginPath(); ctx.arc(p.x,p.y,2,0,Math.PI*2); ctx.fill(); p.x+=p.vx; p.y+=p.vy; p.life--; } particles=particles.filter(p=>p.life>0); }
+function revealLine(){ if(revealed<poemLines.length){ let div=document.createElement("div"); div.className="line"; div.innerText=poemLines[revealed]; document.getElementById("poem").appendChild(div); revealed++; } }
+
+/* Botón revelar */
+document.getElementById("revealButton").addEventListener("click",()=>{
+    let poemDiv=document.getElementById("poem");
+    poemDiv.innerHTML="";
+    poemLines.forEach(line=>{ let div=document.createElement("div"); div.className="line"; div.innerText=line; poemDiv.appendChild(div); });
+    revealed=poemLines.length;
+});
+
+/* Reset */
+function resetGame(){ x=canvas.width/2; y=canvas.height/2; dx=5; dy=-5; enemyX=50; revealed=0; particles=[]; document.getElementById("poem").innerHTML=""; }
+
+/* Loop */
+function draw(){
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    drawParticles(); drawBall(); drawPaddle(); drawEnemy(); generateParticles();
+
+    if(rightPressed && paddleX<canvas.width-paddleWidth) paddleX+=8;
+    if(leftPressed && paddleX>0) paddleX-=8;
+
+    // mover enemigo
+    enemyX+=enemySpeed*enemyDirection;
+    if(enemyX+enemyWidth>canvas.width||enemyX<0) enemyDirection*=-1;
+
+    // rebote bola paredes
+    if(x+dx>canvas.width-ballRadius||x+dx<ballRadius) dx=-dx;
+    if(y+dy<ballRadius) dy=-dy;
+
+    // rebote bola paddle
+    else if(y+dy>canvas.height-ballRadius-paddleHeight-10){
+        if(x>paddleX && x<paddleX+paddleWidth){ dy=-dy; }
+        else{ resetGame(); }
+    }
+
+    // rebote bola con POEMA
+    if(x+dx>enemyX && x+dx<enemyX+enemyWidth && y+dy>enemyY-20 && y+dy<enemyY){
+        dy=-dy; revealLine();
+    }
+
+    x+=dx; y+=dy;
+    requestAnimationFrame(draw);
+}
+
+draw();
+</script>
+</body>
+</html>
+```
